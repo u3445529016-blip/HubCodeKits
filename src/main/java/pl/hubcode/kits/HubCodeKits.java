@@ -199,4 +199,3 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
         }
         if (sub.equals("usun") || sub.equals("delete")) {
             if (!p.hasPermission("hubcode.kit.admin")) { p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ!")); return true; }
-
