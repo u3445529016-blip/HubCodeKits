@@ -247,3 +247,54 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
             if (e.getClickedInventory() == p.getInventory()) return;
 
             Map<Integer, String> map = slotMap.get(p.getUniqueId());
+            if (map == null || !map.containsKey(e.getSlot())) return;
+
+            String kitName = map.get(e.getSlot());
+            if (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.SHIFT_RIGHT) {
+                openPreviewGUI(p, kitName);
+                return;
+            }
+
+            String perm = "hubcode.kit." + kitName.toLowerCase();
+            if (!p.hasPermission(perm) && !p.hasPermission("hubcode.kit.*")) {
+                p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ ᴅᴏ ᴛᴇɢᴏ ᴢᴇꜱᴛᴀᴡᴜ!"));
+                p.closeInventory();
+                return;
+            }
+
+            long cooldown = kitsConfig.getLong("kits." + kitName + ".cooldown", 3600);
+            long lastUsed = dataConfig.getLong(p.getUniqueId() + "." + kitName.toLowerCase(), 0);
+            long now = System.currentTimeMillis() / 1000L;
+            long left = (lastUsed + cooldown) - now;
+
+            if (left > 0 && !p.hasPermission("hubcode.kit.bypass")) {
+                p.sendMessage(prefix() + color("&cᴛᴇɴ ᴢᴇꜱᴛᴀᴡ ʙᴇᴅᴢɪᴇꜱᴢ ᴍᴏɢʟ ᴏᴅᴇʙʀᴀᴄ ᴢᴀ &e&l" + formatTime(left) + "&c!"));
+                p.closeInventory();
+                return;
+            }
+
+            List<?> items = kitsConfig.getList("kits." + kitName + ".items");
+            if (items != null) {
+                for (Object obj : items) {
+                    if (obj instanceof ItemStack item) {
+                        HashMap<Integer, ItemStack> overflow = p.getInventory().addItem(item.clone());
+                        for (ItemStack drop : overflow.values()) {
+                            p.getWorld().dropItemNaturally(p.getLocation(), drop);
+                        }
+                    }
+                }
+            }
+            dataConfig.set(p.getUniqueId() + "." + kitName.toLowerCase(), now);
+            saveData();
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.2f);
+            p.sendMessage(prefix() + color("&aᴏᴅᴇʙʀᴀʟᴇꜱ ᴢᴇꜱᴛᴀᴡ &b&l" + kitName.toUpperCase() + "&a!"));
+            p.closeInventory();
+
+        } else if (invTitle.startsWith("» ᴘᴏᴅɢʟᴀᴅ:")) {
+            e.setCancelled(true);
+            if (e.getSlot() == 40) {
+                openKitsGUI(p);
+            }
+        }
+    }
+}
