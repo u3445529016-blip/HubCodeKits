@@ -1,0 +1,9 @@
+name: HubCodeKits
+version: 1.0.0
+main: pl.hubcode.kits.HubCodeKits
+api-version: '1.21'
+author: HubCode
+commands:
+  kit:
+    description: Otwiera GUI zestawow lub zarzadza kitami
+    aliases: [kits, zestawy, zestaw]
