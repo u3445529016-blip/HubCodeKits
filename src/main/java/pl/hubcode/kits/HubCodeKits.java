@@ -222,7 +222,9 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("reload") || args[0].equalsIgnoreCase("przeladuj")) {
+        String sub = args[0].toLowerCase();
+
+        if (sub.equals("reload") || sub.equals("przeladuj")) {
             if (!p.hasPermission("hubcode.kit.admin")) {
                 p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ!"));
                 return true;
@@ -233,7 +235,7 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("edytuj") || args[0].equalsIgnoreCase("edit")) {
+        if (sub.equals("edytuj") || sub.equals("edit")) {
             if (!p.hasPermission("hubcode.kit.admin")) {
                 p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ!"));
                 return true;
@@ -244,3 +246,4 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
             }
             String name = args[1].toLowerCase();
             if (!kitsConfig.contains("kits." + name)) {
+                p.sendMessage(prefix() + color("&cᴛᴀᴋɪ ᴢᴇꜱᴛᴀᴡ ɴɪᴇ ɪꜱᴛɴɪᴇᴊᴇ!"));
