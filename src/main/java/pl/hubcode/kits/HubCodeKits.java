@@ -245,4 +245,5 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
         if (invTitle.equals(cfgTitle)) {
             e.setCancelled(true);
             if (e.getClickedInventory() == p.getInventory()) return;
+
             Map<Integer, String> map = slotMap.get(p.getUniqueId());
