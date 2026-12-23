@@ -7,6 +7,7 @@ import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -15,6 +16,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -24,13 +26,14 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 
-public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor {
+public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
 
     private File kitsFile;
     private FileConfiguration kitsConfig;
     private File dataFile;
     private FileConfiguration dataConfig;
     private final Map<UUID, Map<Integer, String>> slotMap = new HashMap<>();
+    private final Map<UUID, String> editingKit = new HashMap<>();
 
     @Override
     public void onEnable() {
@@ -38,9 +41,10 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
         setupFiles();
         if (getCommand("kit") != null) {
             getCommand("kit").setExecutor(this);
+            getCommand("kit").setTabCompleter(this);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        getLogger().info("HubCodeKits wlaczony pomyslnie! (.gg/HubCode)");
+        getLogger().info("HubCodeKits v1.1.0 wlaczony pomyslnie! (.gg/HubCode)");
     }
 
     private void setupFiles() {
@@ -167,6 +171,48 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
         p.openInventory(inv);
     }
 
+    public void openEditGUI(Player p, String kitName) {
+        Inventory inv = Bukkit.createInventory(null, 45, color("&8» &b&lᴇᴅʏᴄᴊᴀ ᴢᴇꜱᴛᴀᴡᴜ: &f" + kitName.toUpperCase()));
+        ItemStack glass = new ItemStack(Material.BLUE_STAINED_GLASS_PANE);
+        ItemMeta gm = glass.getItemMeta();
+        gm.setDisplayName(color("&8 "));
+        glass.setItemMeta(gm);
+        for (int i = 36; i < 45; i++) inv.setItem(i, glass);
+
+        ItemStack save = new ItemStack(Material.EMERALD);
+        ItemMeta sm = save.getItemMeta();
+        sm.setDisplayName(color("&a&l✔ ᴢᴀᴘɪꜱᴢ ᴢᴍɪᴀɴʏ"));
+        sm.setLore(List.of(color("&8» &7ᴋʟɪᴋɴɪᴊ ʟᴜʙ ᴢᴀᴍᴋɴɪᴊ ᴏᴋɴᴏ,"), color("&8» &7ᴀʙʏ ᴢᴀᴘɪꜱᴀᴄ ɪᴛᴇᴍʏ ᴡ ᴢᴇꜱᴛᴀᴡɪᴇ!")));
+        save.setItemMeta(sm);
+        inv.setItem(40, save);
+
+        List<?> items = kitsConfig.getList("kits." + kitName + ".items");
+        if (items != null) {
+            int s = 0;
+            for (Object obj : items) {
+                if (obj instanceof ItemStack item && s < 36) {
+                    inv.setItem(s++, item.clone());
+                }
+            }
+        }
+        editingKit.put(p.getUniqueId(), kitName);
+        p.openInventory(inv);
+    }
+
+    private void saveEditedInventory(Player p, Inventory inv, String kitName) {
+        List<ItemStack> updated = new ArrayList<>();
+        for (int i = 0; i < 36; i++) {
+            ItemStack item = inv.getItem(i);
+            if (item != null && item.getType() != Material.AIR) {
+                updated.add(item.clone());
+            }
+        }
+        kitsConfig.set("kits." + kitName + ".items", updated);
+        saveKits();
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.3f);
+        p.sendMessage(prefix() + color("&aᴢᴀᴘɪꜱᴀɴᴏ ᴢᴍɪᴀɴʏ ᴡ ᴢᴇꜱᴛᴀᴡɪᴇ &b&l" + kitName.toUpperCase() + " &8(&7ɪᴛᴇᴍᴏᴡ: &f" + updated.size() + "&8)!"));
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (!(sender instanceof Player p)) return true;
@@ -176,125 +222,25 @@ public class HubCodeKits extends JavaPlugin implements Listener, CommandExecutor
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("stworz") || args[0].equalsIgnoreCase("create")) {
+        if (args[0].equalsIgnoreCase("reload") || args[0].equalsIgnoreCase("przeladuj")) {
             if (!p.hasPermission("hubcode.kit.admin")) {
                 p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ!"));
                 return true;
             }
-            if (args.length < 3) {
-                p.sendMessage(prefix() + color("&cᴜᴢʏᴄɪᴇ: &f/kit stworz (nazwa) (czas_w_sekundach)"));
-                return true;
-            }
-            String name = args[1].toLowerCase();
-            long cd;
-            try {
-                cd = Long.parseLong(args[2]);
-            } catch (NumberFormatException e) {
-                p.sendMessage(prefix() + color("&cᴘᴏᴅᴀᴊ ᴘᴏᴘʀᴀᴡɴʏ ᴄᴢᴀꜱ ᴡ ꜱᴇᴋᴜɴᴅᴀᴄʜ (ɴᴘ. 3600)!"));
-                return true;
-            }
-            List<ItemStack> items = new ArrayList<>();
-            for (ItemStack i : p.getInventory().getContents()) {
-                if (i != null && i.getType() != Material.AIR) items.add(i.clone());
-            }
-            if (items.isEmpty()) {
-                p.sendMessage(prefix() + color("&cᴛᴡᴏᴊ ᴇᴋᴡɪᴘᴜɴᴇᴋ ᴊᴇꜱᴛ ᴘᴜꜱᴛʏ!"));
-                return true;
-            }
-            String icon = p.getInventory().getItemInMainHand().getType() != Material.AIR
-                    ? p.getInventory().getItemInMainHand().getType().name() : "CHEST";
-
-            kitsConfig.set("kits." + name + ".cooldown", cd);
-            kitsConfig.set("kits." + name + ".icon", icon);
-            kitsConfig.set("kits." + name + ".items", items);
-            saveKits();
-            p.sendMessage(prefix() + color("&aꜱᴛᴡᴏʀᴢʏʟᴇꜱ ᴢᴇꜱᴛᴀᴡ &f&l" + name.toUpperCase() + " &8(&7ᴄᴏᴏʟᴅᴏᴡɴ: &b" + formatTime(cd) + "&8)!"));
+            reloadConfig();
+            setupFiles();
+            p.sendMessage(prefix() + color("&aᴘʀᴢᴇʟᴀᴅᴏᴡᴀɴᴏ ᴘʟɪᴋɪ ᴋᴏɴꜰɪɢᴜʀᴀᴄʏᴊɴᴇ &b&lʜᴜʙᴄᴏᴅᴇᴋɪᴛꜱ&a!"));
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("usun") || args[0].equalsIgnoreCase("delete")) {
+        if (args[0].equalsIgnoreCase("edytuj") || args[0].equalsIgnoreCase("edit")) {
             if (!p.hasPermission("hubcode.kit.admin")) {
                 p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ!"));
                 return true;
             }
             if (args.length < 2) {
-                p.sendMessage(prefix() + color("&cᴜᴢʏᴄɪᴇ: &f/kit usun (nazwa)"));
+                p.sendMessage(prefix() + color("&cᴜᴢʏᴄɪᴇ: &f/kit edytuj (nazwa)"));
                 return true;
             }
             String name = args[1].toLowerCase();
             if (!kitsConfig.contains("kits." + name)) {
-                p.sendMessage(prefix() + color("&cᴛᴀᴋɪ ᴢᴇꜱᴛᴀᴡ ɴɪᴇ ɪꜱᴛɴɪᴇᴊᴇ!"));
-                return true;
-            }
-            kitsConfig.set("kits." + name, null);
-            saveKits();
-            p.sendMessage(prefix() + color("&cᴜꜱᴜɴɪᴇᴛᴏ ᴢᴇꜱᴛᴀᴡ &f" + name.toUpperCase() + "&c!"));
-            return true;
-        }
-
-        openKitsGUI(p);
-        return true;
-    }
-
-    @EventHandler
-    public void onClick(InventoryClickEvent e) {
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        String invTitle = ChatColor.stripColor(e.getView().getTitle());
-        String cfgTitle = ChatColor.stripColor(color(getConfig().getString("gui-title", "ᴢᴇꜱᴛᴀᴡʏ ɢʀᴀᴄᴢᴀ")));
-
-        if (invTitle.equals(cfgTitle)) {
-            e.setCancelled(true);
-            if (e.getClickedInventory() == p.getInventory()) return;
-
-            Map<Integer, String> map = slotMap.get(p.getUniqueId());
-            if (map == null || !map.containsKey(e.getSlot())) return;
-
-            String kitName = map.get(e.getSlot());
-            if (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.SHIFT_RIGHT) {
-                openPreviewGUI(p, kitName);
-                return;
-            }
-
-            String perm = "hubcode.kit." + kitName.toLowerCase();
-            if (!p.hasPermission(perm) && !p.hasPermission("hubcode.kit.*")) {
-                p.sendMessage(prefix() + color("&cɴɪᴇ ᴍᴀꜱᴢ ᴜᴘʀᴀᴡɴɪᴇɴ ᴅᴏ ᴛᴇɢᴏ ᴢᴇꜱᴛᴀᴡᴜ!"));
-                p.closeInventory();
-                return;
-            }
-
-            long cooldown = kitsConfig.getLong("kits." + kitName + ".cooldown", 3600);
-            long lastUsed = dataConfig.getLong(p.getUniqueId() + "." + kitName.toLowerCase(), 0);
-            long now = System.currentTimeMillis() / 1000L;
-            long left = (lastUsed + cooldown) - now;
-
-            if (left > 0 && !p.hasPermission("hubcode.kit.bypass")) {
-                p.sendMessage(prefix() + color("&cᴛᴇɴ ᴢᴇꜱᴛᴀᴡ ʙᴇᴅᴢɪᴇꜱᴢ ᴍᴏɢʟ ᴏᴅᴇʙʀᴀᴄ ᴢᴀ &e&l" + formatTime(left) + "&c!"));
-                p.closeInventory();
-                return;
-            }
-
-            List<?> items = kitsConfig.getList("kits." + kitName + ".items");
-            if (items != null) {
-                for (Object obj : items) {
-                    if (obj instanceof ItemStack item) {
-                        HashMap<Integer, ItemStack> overflow = p.getInventory().addItem(item.clone());
-                        for (ItemStack drop : overflow.values()) {
-                            p.getWorld().dropItemNaturally(p.getLocation(), drop);
-                        }
-                    }
-                }
-            }
-            dataConfig.set(p.getUniqueId() + "." + kitName.toLowerCase(), now);
-            saveData();
-            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.2f);
-            p.sendMessage(prefix() + color("&aᴏᴅᴇʙʀᴀʟᴇꜱ ᴢᴇꜱᴛᴀᴡ &b&l" + kitName.toUpperCase() + "&a!"));
-            p.closeInventory();
-
-        } else if (invTitle.startsWith("» ᴘᴏᴅɢʟᴀᴅ:")) {
-            e.setCancelled(true);
-            if (e.getSlot() == 40) {
-                openKitsGUI(p);
-            }
-        }
-    }
-}
